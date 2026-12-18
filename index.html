@@ -52,6 +52,72 @@ body:before{
   opacity:.7;
 }
 
+/* —— Pantalla de apertura (método efectivo en móviles) —— */
+.gate{
+  position:fixed;inset:0;z-index:100;
+  display:flex;align-items:center;justify-content:center;
+  padding:24px 18px;
+  background:
+    radial-gradient(circle at 50% 30%,rgba(10,143,90,.35),transparent 55%),
+    linear-gradient(180deg,#012a1c 0%,#023d2a 100%);
+  transition:opacity .45s ease,visibility .45s ease;
+}
+.gate.is-open{opacity:0;visibility:hidden;pointer-events:none}
+.gate-card{
+  width:min(360px,100%);text-align:center;padding:36px 28px 32px;
+  border:1px solid rgba(217,183,107,.55);
+  box-shadow:inset 0 0 0 3px rgba(2,61,42,.85),0 20px 50px rgba(0,0,0,.45);
+  background:linear-gradient(180deg,rgba(2,61,42,.92),rgba(1,42,28,.96));
+  border-radius:6px;
+}
+.gate-eyebrow{
+  font-family:'Playfair Display',serif;font-size:12px;letter-spacing:6px;
+  text-transform:uppercase;color:var(--gold-2);margin:0 0 10px;
+}
+.gate-name{
+  font-family:'Great Vibes',cursive;font-size:clamp(48px,14vw,72px);
+  line-height:.95;margin:0 0 8px;padding:10px;
+  background:linear-gradient(180deg,#fff5d6,#f1dca0 50%,#d9b76b);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.gate-sub{
+  font-family:'Montserrat',sans-serif;font-size:13px;font-weight:300;
+  color:#cdeed8;margin:0 0 26px;line-height:1.5;
+}
+.gate-btn{
+  appearance:none;border:1px solid var(--gold);
+  background:linear-gradient(180deg,#0a8f5a,#046b45);
+  color:#fff;cursor:pointer;
+  font-family:'Playfair Display',serif;font-size:13px;font-weight:600;
+  letter-spacing:3px;text-transform:uppercase;
+  padding:14px 28px;min-height:48px;border-radius:999px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+  width:100%;max-width:260px;
+}
+.gate-btn:active{transform:scale(.98)}
+.gate-hint{margin:14px 0 0;font-size:11px;color:rgba(205,238,216,.75)}
+
+/* —— Control de música (después de abrir) —— */
+.music-toggle{
+  position:fixed;
+  top:calc(14px + var(--safe-top));
+  right:14px;
+  z-index:50;
+  width:46px;height:46px;border-radius:50%;
+  border:1px solid rgba(217,183,107,.7);
+  background:rgba(1,42,28,.88);
+  color:var(--gold-2);
+  display:none;align-items:center;justify-content:center;
+  cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+.music-toggle.is-visible{display:flex}
+.music-toggle svg{width:20px;height:20px;fill:currentColor}
+
+body.is-locked{overflow:hidden;height:100vh;height:100dvh}
+
 .particle{
   position:fixed;width:4px;height:4px;border-radius:50%;
   background:radial-gradient(circle,#f1dca0,#d9b76b);
@@ -88,22 +154,6 @@ body:before{
   z-index:2;
 }
 
-/* Reproductor real oculto (activo, sin verse) */
-.bg-player{
-  position:absolute;
-  width:1px;height:1px;
-  padding:0;margin:-1px;
-  overflow:hidden;clip:rect(0,0,0,0);
-  white-space:nowrap;border:0;
-  opacity:0;pointer-events:none;
-}
-.bg-player audio,
-.bg-player button{
-  position:absolute;
-  left:0;top:0;
-  width:1px;height:1px;
-  opacity:0;
-}
 .invite:before,
 .invite:after{
   content:"";position:absolute;pointer-events:none;border-radius:4px;
@@ -448,83 +498,29 @@ body:before{
 
 @media(prefers-reduced-motion:reduce){
   .particle,.silhouette,.silhouette .figure,.silhouette .arm-l,.silhouette .arm-r,.silhouette .sp{animation:none}
+  .gate{transition:none}
 }
 </style>
 </head>
-<body>
-<!-- Reproductor PRIMERO: carga y se activa antes que el resto de la invitación -->
-<div class="bg-player" aria-hidden="true">
-  <audio id="bgMusic" controls autoplay loop preload="auto" playsinline webkit-playsinline>
-    <source src="CANCION.mp3" type="audio/mpeg">
-  </audio>
-  <button type="button" id="bgPlayBtn" tabindex="-1" aria-hidden="true">Play</button>
+<body class="is-locked">
+
+<audio id="bgMusic" loop preload="auto" playsinline muted>
+  <source src="CANCION.mp3" type="audio/mpeg">
+</audio>
+
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate-card">
+    <p class="gate-eyebrow">Mis XV Años</p>
+    <p class="gate-name" id="gateTitle">Fernanda</p>
+    <p class="gate-sub">Toca el botón para abrir tu invitación<br>y activar la música</p>
+    <button type="button" class="gate-btn" id="openInvite">Abrir invitación</button>
+    <p class="gate-hint">En celulares se requiere un toque para reproducir audio</p>
+  </div>
 </div>
-<script>
-(function () {
-  var a = document.getElementById('bgMusic');
-  var btn = document.getElementById('bgPlayBtn');
-  if (!a) return;
-  window.__bgMusic = a;
-  a.volume = 1;
-  a.loop = true;
-  var runningLoud = false;
-  var evts = ['touchstart', 'pointerdown', 'mousedown', 'click', 'keydown'];
 
-  function playLoud() {
-    a.muted = false;
-    a.defaultMuted = false;
-    a.volume = 1;
-    return a.play();
-  }
-
-  function playSilent() {
-    a.muted = true;
-    return a.play();
-  }
-
-  playSilent().catch(function () {});
-  playLoud().then(function () {
-    runningLoud = true;
-  }).catch(function () {
-    playSilent().catch(function () {});
-  });
-
-  function unlock() {
-    if (runningLoud && !a.paused && !a.muted) return;
-    try { btn && btn.click(); } catch (e) {}
-    playLoud().then(function () {
-      runningLoud = true;
-      evts.forEach(function (e) {
-        window.removeEventListener(e, unlock, true);
-        document.removeEventListener(e, unlock, true);
-      });
-    }).catch(function () {});
-  }
-
-  evts.forEach(function (e) {
-    window.addEventListener(e, unlock, true);
-    document.addEventListener(e, unlock, true);
-  });
-
-  btn && btn.addEventListener('click', function () {
-    playLoud().catch(function () {});
-  });
-
-  var n = 0;
-  var iv = setInterval(function () {
-    n += 1;
-    if (runningLoud && !a.paused && !a.muted) {
-      clearInterval(iv);
-      return;
-    }
-    playLoud().then(function () {
-      runningLoud = true;
-      clearInterval(iv);
-    }).catch(function () {});
-    if (n >= 30) clearInterval(iv);
-  }, 200);
-})();
-</script>
+<button type="button" class="music-toggle" id="musicToggle" aria-label="Reactivar música" title="Música">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2a3.5 3.5 0 0 0-1.8-3.05v6.1A3.5 3.5 0 0 0 16.5 12zM14 4.23v2.06a5.5 5.5 0 0 1 0 11.42v2.06A7.5 7.5 0 0 0 14 4.23z"/></svg>
+</button>
 
 <div class="particle p1"></div>
 <div class="particle p2"></div>
@@ -814,6 +810,53 @@ body:before{
   }
   tick();
   setInterval(tick, 1000);
+
+  /*
+   * Método efectivo en móviles (Chrome / Safari / WhatsApp):
+   * 1) Precargar con muted autoplay (sí permitido) mientras se ve la portada.
+   * 2) En el MISMO gesto del usuario (click/touchend), quitar mute y play().
+   *    Sin await previo: iOS exige play() dentro del gesto.
+   * No existe forma legal de forzar audio con sonido sin ese toque.
+   */
+  const audio = document.getElementById('bgMusic');
+  const gate = document.getElementById('gate');
+  const openBtn = document.getElementById('openInvite');
+  const musicBtn = document.getElementById('musicToggle');
+  if (!audio || !gate || !openBtn) return;
+
+  audio.volume = 0.9;
+  audio.muted = true;
+  // Precarga en silencio (permitido) para que al tocar suene al instante
+  audio.play().catch(function () {});
+
+  function startLoudInGesture() {
+    audio.muted = false;
+    audio.defaultMuted = false;
+    audio.volume = 0.9;
+    // play() síncrono dentro del handler del gesto
+    const p = audio.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+
+  function openInvitation() {
+    startLoudInGesture();
+    gate.classList.add('is-open');
+    document.body.classList.remove('is-locked');
+    if (musicBtn) musicBtn.classList.add('is-visible');
+  }
+
+  // click + touchend: gestos que iOS acepta para desbloquear audio
+  openBtn.addEventListener('click', openInvitation);
+  openBtn.addEventListener('touchend', function (e) {
+    e.preventDefault();
+    openInvitation();
+  }, { passive: false });
+
+  if (musicBtn) {
+    musicBtn.addEventListener('click', function () {
+      startLoudInGesture();
+    });
+  }
 })();
 </script>
 </body>
