@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#012a1c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
+<link rel="preload" href="CANCION.mp3" as="audio" type="audio/mpeg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -49,27 +50,6 @@ body:before{
   background-size:38px 38px;
   opacity:.7;
 }
-
-/* —— Control de música —— */
-.music-toggle{
-  position:fixed;
-  top:calc(14px + var(--safe-top));
-  right:14px;
-  z-index:50;
-  width:46px;height:46px;border-radius:50%;
-  border:1px solid rgba(217,183,107,.7);
-  background:rgba(1,42,28,.88);
-  color:var(--gold-2);
-  display:flex;align-items:center;justify-content:center;
-  cursor:pointer;
-  box-shadow:0 6px 18px rgba(0,0,0,.35);
-  backdrop-filter:blur(8px);
-  -webkit-backdrop-filter:blur(8px);
-}
-.music-toggle svg{width:20px;height:20px;fill:currentColor}
-.music-toggle .icon-off{display:none}
-.music-toggle.is-muted .icon-on{display:none}
-.music-toggle.is-muted .icon-off{display:block}
 
 .particle{
   position:fixed;width:4px;height:4px;border-radius:50%;
@@ -455,14 +435,9 @@ body:before{
 </head>
 <body>
 
-<audio id="bgMusic" loop preload="auto" playsinline>
-  <source src="CANCION.mpeg" type="audio/mpeg">
+<audio id="bgMusic" loop preload="auto" playsinline autoplay muted>
+  <source src="CANCION.mp3" type="audio/mpeg">
 </audio>
-
-<button type="button" class="music-toggle is-muted" id="musicToggle" aria-label="Activar música" title="Música">
-  <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2a3.5 3.5 0 0 0-1.8-3.05v6.1A3.5 3.5 0 0 0 16.5 12zM14 4.23v2.06a5.5 5.5 0 0 1 0 11.42v2.06A7.5 7.5 0 0 0 14 4.23z"/></svg>
-  <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 12a3.5 3.5 0 0 0-1.8-3.05v2.21l1.74 1.74c.04-.3.06-.6.06-.9zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v4h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73 4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></svg>
-</button>
 
 <div class="particle p1"></div>
 <div class="particle p2"></div>
@@ -754,41 +729,48 @@ body:before{
   setInterval(tick, 1000);
 
   const audio = document.getElementById('bgMusic');
-  const musicBtn = document.getElementById('musicToggle');
-  let musicOn = false;
+  if (!audio) return;
 
-  function setMuteUI(muted) {
-    musicBtn.classList.toggle('is-muted', muted);
-    musicBtn.setAttribute('aria-label', muted ? 'Activar música' : 'Silenciar música');
+  const unlockEvents = ['pointerdown', 'touchstart', 'click', 'keydown'];
+  let audible = false;
+  audio.volume = 0.85;
+
+  function removeUnlockListeners() {
+    unlockEvents.forEach(function (evt) {
+      document.removeEventListener(evt, enableSound);
+    });
   }
 
-  async function startMusic() {
-    try {
-      audio.muted = false;
-      audio.volume = 0.55;
-      await audio.play();
-      musicOn = true;
-      setMuteUI(false);
-    } catch (err) {
-      musicOn = false;
-      setMuteUI(true);
-    }
-  }
-
-  startMusic();
-
-  musicBtn.addEventListener('click', async function () {
-    if (!musicOn || audio.paused) {
-      await startMusic();
-      return;
-    }
-    if (audio.muted) {
-      audio.muted = false;
-      setMuteUI(false);
+  function enableSound() {
+    if (audible) return;
+    audio.muted = false;
+    audio.defaultMuted = false;
+    audio.volume = 0.85;
+    const p = audio.play();
+    if (p && p.then) {
+      p.then(function () {
+        audible = true;
+        removeUnlockListeners();
+      }).catch(function () {});
     } else {
-      audio.muted = true;
-      setMuteUI(true);
+      audible = !audio.paused;
+      if (audible) removeUnlockListeners();
     }
+  }
+
+  unlockEvents.forEach(function (evt) {
+    document.addEventListener(evt, enableSound, { passive: true });
+  });
+
+  // Primero intenta con sonido. Si el navegador lo bloquea, precarga muteada
+  // y activa el audio en el primer toque (sin ícono de mute).
+  audio.muted = false;
+  audio.play().then(function () {
+    audible = true;
+    removeUnlockListeners();
+  }).catch(function () {
+    audio.muted = true;
+    audio.play().catch(function () {});
   });
 })();
 </script>
