@@ -52,24 +52,6 @@ body:before{
   opacity:.7;
 }
 
-/* —— Control de música —— */
-.music-toggle{
-  position:fixed;
-  top:calc(14px + var(--safe-top));
-  right:14px;
-  z-index:50;
-  width:46px;height:46px;border-radius:50%;
-  border:1px solid rgba(217,183,107,.7);
-  background:rgba(1,42,28,.88);
-  color:var(--gold-2);
-  display:flex;align-items:center;justify-content:center;
-  cursor:pointer;
-  box-shadow:0 6px 18px rgba(0,0,0,.35);
-  backdrop-filter:blur(8px);
-  -webkit-backdrop-filter:blur(8px);
-}
-.music-toggle svg{width:20px;height:20px;fill:currentColor}
-
 .particle{
   position:fixed;width:4px;height:4px;border-radius:50%;
   background:radial-gradient(circle,#f1dca0,#d9b76b);
@@ -459,10 +441,6 @@ body:before{
   <source src="CANCION.mp3" type="audio/mpeg">
 </audio>
 
-<button type="button" class="music-toggle" id="musicToggle" aria-label="Activar música" title="Música">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2a3.5 3.5 0 0 0-1.8-3.05v6.1A3.5 3.5 0 0 0 16.5 12zM14 4.23v2.06a5.5 5.5 0 0 1 0 11.42v2.06A7.5 7.5 0 0 0 14 4.23z"/></svg>
-</button>
-
 <div class="particle p1"></div>
 <div class="particle p2"></div>
 <div class="particle p3"></div>
@@ -753,25 +731,32 @@ body:before{
   setInterval(tick, 1000);
 
   const audio = document.getElementById('bgMusic');
-  const musicBtn = document.getElementById('musicToggle');
-  if (!audio || !musicBtn) return;
+  if (!audio) return;
+
+  let started = false;
+  const unlockEvents = ['touchstart', 'touchend', 'pointerdown', 'click', 'scroll', 'wheel', 'keydown'];
 
   function startLoud() {
+    if (started && !audio.paused && !audio.muted) return;
     audio.muted = false;
     audio.defaultMuted = false;
     audio.volume = 0.9;
     const p = audio.play();
-    if (p && p.catch) p.catch(function () {});
+    if (p && p.then) {
+      p.then(function () {
+        started = true;
+        unlockEvents.forEach(function (evt) {
+          window.removeEventListener(evt, startLoud, true);
+        });
+      }).catch(function () {});
+    }
   }
 
-  // Intentar con sonido al cargar; en móvil suele requerir tocar el ícono
+  // Intentar al cargar; si el navegador bloquea, arranca con scroll o toque
   startLoud();
-
-  musicBtn.addEventListener('click', startLoud);
-  musicBtn.addEventListener('touchend', function (e) {
-    e.preventDefault();
-    startLoud();
-  }, { passive: false });
+  unlockEvents.forEach(function (evt) {
+    window.addEventListener(evt, startLoud, { capture: true, passive: true });
+  });
 })();
 </script>
 </body>
