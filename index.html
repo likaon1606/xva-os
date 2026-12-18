@@ -52,6 +52,38 @@ body:before{
   opacity:.7;
 }
 
+/* Aviso discreto para activar música */
+.music-hint{
+  position:fixed;
+  left:50%;
+  bottom:calc(18px + var(--safe-bottom));
+  transform:translateX(-50%);
+  z-index:60;
+  margin:0;
+  padding:10px 16px;
+  border:1px solid rgba(217,183,107,.45);
+  border-radius:999px;
+  background:rgba(1,42,28,.88);
+  color:var(--gold-2);
+  font-family:'Playfair Display',serif;
+  font-size:12px;
+  font-weight:500;
+  letter-spacing:1.5px;
+  text-align:center;
+  cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  -webkit-tap-highlight-color:transparent;
+  transition:opacity .35s ease,visibility .35s ease,transform .35s ease;
+  white-space:nowrap;
+  max-width:calc(100vw - 28px);
+}
+.music-hint.is-hidden{
+  opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(-50%) translateY(8px);
+}
+
 .particle{
   position:fixed;width:4px;height:4px;border-radius:50%;
   background:radial-gradient(circle,#f1dca0,#d9b76b);
@@ -441,6 +473,8 @@ body:before{
   <source src="CANCION.mp3" type="audio/mpeg">
 </audio>
 
+<button type="button" class="music-hint" id="musicHint">Toca para activar la música</button>
+
 <div class="particle p1"></div>
 <div class="particle p2"></div>
 <div class="particle p3"></div>
@@ -731,10 +765,15 @@ body:before{
   setInterval(tick, 1000);
 
   const audio = document.getElementById('bgMusic');
+  const hint = document.getElementById('musicHint');
   if (!audio) return;
 
   let started = false;
   const unlockEvents = ['touchstart', 'touchend', 'pointerdown', 'click', 'scroll', 'wheel', 'keydown'];
+
+  function hideHint() {
+    if (hint) hint.classList.add('is-hidden');
+  }
 
   function startLoud() {
     if (started && !audio.paused && !audio.muted) return;
@@ -745,6 +784,7 @@ body:before{
     if (p && p.then) {
       p.then(function () {
         started = true;
+        hideHint();
         unlockEvents.forEach(function (evt) {
           window.removeEventListener(evt, startLoud, true);
         });
@@ -752,11 +792,17 @@ body:before{
     }
   }
 
-  // Intentar al cargar; si el navegador bloquea, arranca con scroll o toque
+  // Intentar al cargar; si se bloquea, el aviso invita a tocar / hacer scroll
   startLoud();
   unlockEvents.forEach(function (evt) {
     window.addEventListener(evt, startLoud, { capture: true, passive: true });
   });
+  if (hint) {
+    hint.addEventListener('click', function (e) {
+      e.stopPropagation();
+      startLoud();
+    });
+  }
 })();
 </script>
 </body>
